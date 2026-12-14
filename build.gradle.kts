@@ -84,6 +84,7 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
 
     // Run the JavaFX toolkit headlessly through Monocle so the UI tests work with no display.
     systemProperty("java.awt.headless", "true")
@@ -133,10 +134,14 @@ tasks.check {
     dependsOn(tasks.jacocoTestCoverageVerification)
 }
 
+// Build with the current JDK while keeping the ZIP runnable on Java 21.
 java {
-    toolchain {
-        languageVersion.set(JavaLanguageVersion.of(21))
-    }
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+tasks.withType<JavaCompile>().configureEach {
+    options.release.set(21)
 }
 
 tasks.jar {
@@ -199,7 +204,7 @@ tasks.distZip {
     archiveFileName.set("android-chrome-tabs-exporter-linux.zip")
 }
 
-// Native installers. jpackage from the Java 21 toolchain bundles a Java runtime into each one, so
+// Native installers. jpackage bundles the build JDK’s runtime into each one, so
 // users need no Java installation. -PinstallerType picks the format the build host can make:
 // app-image, deb or rpm on Linux, msi on Windows, dmg on macOS. -PinstallerVersion sets the
 // version the installer records; Windows only upgrades over an installed copy with a lower one.
@@ -263,6 +268,9 @@ tasks.register<Exec>("jpackage") {
             // The same module setup as the ZIP's launcher: JavaFX from the shipped modules directory.
             "--java-options", "--module-path=\$APPDIR/../modules",
             "--java-options", "--add-modules=javafx.controls",
+            "--java-options", "--enable-native-access=javafx.graphics,ALL-UNNAMED",
+            // JDK 25 no longer binds service providers by default. Keep the providers shipped on 21.
+            "--jlink-options", "--strip-native-commands --strip-debug --no-man-pages --no-header-files --bind-services",
             "--dest", output.get().asFile.absolutePath,
         )
         // Installer options are rejected for an app image, which is only the application directory.

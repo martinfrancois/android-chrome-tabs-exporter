@@ -38,6 +38,13 @@
   },
   "packageRules": [
     {
+      "description": "The ZIP smoke test must keep running on the oldest supported JDK. Update its Java 21 patch releases separately from the build JDK.",
+      "matchManagers": ["github-actions"],
+      "matchPackageNames": ["java-jdk"],
+      "matchCurrentVersion": "/^21[.]/",
+      "allowedVersions": "/^21[.]/"
+    },
+    {
       "description": "Merge eligible non-major updates after checks pass; keep unrelated dependencies separate.",
       "matchUpdateTypes": [
         "minor",

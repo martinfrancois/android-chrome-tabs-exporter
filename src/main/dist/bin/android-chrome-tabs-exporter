@@ -8,4 +8,5 @@ if [ -n "${JAVA_HOME:-}" ]; then
 fi
 
 exec "$java_command" --module-path "$app_home/modules" --add-modules javafx.controls \
+    --enable-native-access=javafx.graphics,ALL-UNNAMED \
     -jar "$app_home/lib/android-chrome-tabs-exporter.jar" "$@"
