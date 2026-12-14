@@ -60,6 +60,17 @@
       "allowedVersions": "/^21[.]/"
     },
     {
+      "description": "Keep JavaFX on stable 21 LTS patches while the ZIP supports Java 21 (#232). JavaFX 22 and 23 no longer receive updates. JavaFX 24 and later require newer JDKs. Maven counts early access builds as stable.",
+      "matchDatasources": [
+        "maven"
+      ],
+      "matchPackageNames": [
+        "org.openjfx:javafx-controls"
+      ],
+      "matchCurrentVersion": "/^21(?:[.]|$)/",
+      "allowedVersions": "/^21(?:[.][0-9]+)*$/"
+    },
+    {
       "description": "Merge eligible non-major updates after checks pass; keep unrelated dependencies separate.",
       "matchUpdateTypes": [
         "minor",
