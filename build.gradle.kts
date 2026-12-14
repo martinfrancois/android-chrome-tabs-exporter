@@ -1,3 +1,5 @@
+import java.lang.module.ModuleFinder
+
 plugins {
     id("java")
     id("jacoco")
@@ -214,6 +216,13 @@ val hostOs = System.getProperty("os.name").lowercase()
 val hostIsWindows = hostOs.startsWith("windows")
 val hostIsMac = hostOs.startsWith("mac")
 val hostIsLinux = hostOs.startsWith("linux")
+// Temurin 25 ships without JMODs. Service binding otherwise pulls the linker itself
+// into the application image, which a JDK without JMODs cannot build.
+val runtimeModules = ModuleFinder.ofSystem().findAll()
+    .map { it.descriptor().name() }
+    .filterNot { it == "jdk.jlink" || it == "jdk.jpackage" }
+    .sorted()
+    .joinToString(",")
 val jpackageExecutable = javaToolchains.launcherFor(java.toolchain).map { launcher ->
     val name = if (hostIsWindows) "jpackage.exe" else "jpackage"
     launcher.metadata.installationPath.file("bin/$name").asFile.absolutePath
@@ -270,7 +279,7 @@ tasks.register<Exec>("jpackage") {
             "--java-options", "--add-modules=javafx.controls",
             "--java-options", "--enable-native-access=javafx.graphics,ALL-UNNAMED",
             // JDK 25 no longer binds service providers by default. Keep the providers shipped on 21.
-            "--jlink-options", "--strip-native-commands --strip-debug --no-man-pages --no-header-files --bind-services",
+            "--jlink-options", "--strip-native-commands --strip-debug --no-man-pages --no-header-files --bind-services --limit-modules $runtimeModules",
             "--dest", output.get().asFile.absolutePath,
         )
         // Installer options are rejected for an app image, which is only the application directory.
