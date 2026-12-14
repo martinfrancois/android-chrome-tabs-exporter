@@ -91,7 +91,7 @@ For a source build on Windows or macOS, run `gradlew.bat installDist` or
 libraries. From `build/install/android-chrome-tabs-exporter`, run:
 
 ```text
-java --module-path modules --add-modules javafx.controls -jar lib/android-chrome-tabs-exporter.jar
+java --module-path modules --add-modules javafx.controls --enable-native-access=javafx.graphics,ALL-UNNAMED -jar lib/android-chrome-tabs-exporter.jar
 ```
 
 These source-build paths are not covered by CI. The Linux release archive does not

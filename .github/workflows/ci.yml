@@ -25,7 +25,7 @@ jobs:
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: "21.0.13+100000002.0.LTS"
+          java-version: "25.0.5+100000002.0.LTS"
 
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
@@ -44,6 +44,15 @@ jobs:
           sudo apt-get install -y --no-install-recommends xvfb xauth x11-utils libgtk-3-0 at-spi2-core dbus-daemon
           ./gradlew --no-daemon distZip
           dbus-run-session -- xvfb-run -a python3 scripts/smoke_distribution.py build/distributions/android-chrome-tabs-exporter-linux.zip
+
+      - name: Set up the oldest supported ZIP runtime
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21.0.13+100000002.0.LTS"
+
+      - name: Test the same ZIP on Java 21
+        run: dbus-run-session -- xvfb-run -a python3 scripts/smoke_distribution.py build/distributions/android-chrome-tabs-exporter-linux.zip
 
       # Uploaded on failure too, so a run that misses the coverage gate shows which lines.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
