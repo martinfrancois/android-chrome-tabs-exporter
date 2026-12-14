@@ -36,6 +36,21 @@
     "groupName": null,
     "groupSlug": null
   },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Track the OpenJFX plugin's runtime version separately from the Gradle plugin itself.",
+      "managerFilePatterns": [
+        "/^build\\.gradle\\.kts$/"
+      ],
+      "matchStrings": [
+        "javafx\\s*\\{\\s*version\\s*=\\s*\"(?<currentValue>[^\"\\r\\n]+)\""
+      ],
+      "depNameTemplate": "org.openjfx:javafx-controls",
+      "datasourceTemplate": "maven",
+      "versioningTemplate": "maven"
+    }
+  ],
   "packageRules": [
     {
       "description": "The ZIP smoke test must keep running on the oldest supported JDK. Update its Java 21 patch releases separately from the build JDK.",
