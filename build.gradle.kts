@@ -22,7 +22,7 @@ javafx {
 }
 
 dependencies {
-    implementation("com.google.guava:guava:33.7.2-jre")
+    implementation("com.google.guava:guava:33.8.0-jre")
     implementation("org.json:json:20260814") // JSON processing
     implementation("org.apache.poi:poi:6.0.0") // Apache POI for Excel
     implementation("org.apache.poi:poi-ooxml:6.0.0") // Apache POI for Excel OOXML format
