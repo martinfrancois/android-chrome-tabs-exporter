@@ -27,6 +27,19 @@ SHUTDOWN_PAINT_RACE = re.compile(
     re.MULTILINE,
 )
 
+# Workaround: a mouse event that arrives after SIGTERM makes JavaFX ask its graphics pipeline,
+# which its shutdown hook has already disposed, whether 3D is supported (JDK-8320923). Like the
+# paint race, it is ignored only after SIGTERM. Remove it once a JavaFX upgrade no longer logs
+# the trace; issue #209 has the check.
+SHUTDOWN_PIPELINE_RACE = re.compile(
+    r'^Exception in thread "JavaFX Application Thread" java\.lang\.NullPointerException: '
+    r'Cannot invoke "com\.sun\.prism\.GraphicsPipeline\.is3DSupported\(\)" because the return value of '
+    r'"com\.sun\.prism\.GraphicsPipeline\.getPipeline\(\)" is null\n'
+    r'\tat javafx\.graphics@[\w.-]+/com\.sun\.javafx\.tk\.quantum\.QuantumToolkit\.isSupported\(QuantumToolkit\.java:\d+\)\n'
+    r'(?:\tat .*\n)*',
+    re.MULTILINE,
+)
+
 
 def main():
     arguments = sys.argv[1:]
@@ -110,9 +123,11 @@ def launch_and_stop(launcher, root):
             written = log_path.read_bytes()
             startup = written[:startup_size].decode(errors="replace")
             shutdown = written[startup_size:].decode(errors="replace")
-            text = startup + SHUTDOWN_PAINT_RACE.sub("", shutdown)
+            text = startup + SHUTDOWN_PIPELINE_RACE.sub("", SHUTDOWN_PAINT_RACE.sub("", shutdown))
             if SHUTDOWN_PAINT_RACE.search(shutdown):
                 print("NOTE: ignored the JavaFX shutdown paint race (JDK-8094660, issue #192) in the log below")
+            if SHUTDOWN_PIPELINE_RACE.search(shutdown):
+                print("NOTE: ignored the JavaFX disposed pipeline race (JDK-8320923, issue #209) in the log below")
             if "Unsupported JavaFX configuration" in text:
                 raise AssertionError('cannot accept JavaFX "unnamed module": put JavaFX on the module path')
             if "AT-SPI: Error retrieving accessibility bus address" in text:
