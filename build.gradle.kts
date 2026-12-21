@@ -24,8 +24,8 @@ javafx {
 dependencies {
     implementation("com.google.guava:guava:33.8.0-jre")
     implementation("org.json:json:20260814") // JSON processing
-    implementation("org.apache.poi:poi:6.0.0") // Apache POI for Excel
-    implementation("org.apache.poi:poi-ooxml:6.0.0") // Apache POI for Excel OOXML format
+    implementation("org.apache.poi:poi:6.0.1") // Apache POI for Excel
+    implementation("org.apache.poi:poi-ooxml:6.0.1") // Apache POI for Excel OOXML format
     implementation("org.springframework:spring-web:7.1.0") // Unescaping HTML
 
     // OS handling.
