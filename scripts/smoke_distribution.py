@@ -18,12 +18,12 @@ import zipfile
 
 
 # Workaround: during the JVM's shutdown after SIGTERM, JavaFX can still submit a paint job to its
-# stopped renderer and log this trace (JDK-8094660). It says nothing about the packaged app, so
-# it is ignored, and only in the part of the log written after SIGTERM. Remove it once a JavaFX
-# upgrade no longer logs the trace; issue #192 has the check.
+# stopping or stopped renderer and log this trace (JDK-8094660). It says nothing about the packaged
+# app, so it is ignored, and only in the part of the log written after SIGTERM. Remove it once a
+# JavaFX upgrade no longer logs the trace; issue #192 has the check.
 SHUTDOWN_PAINT_RACE = re.compile(
     r"^java\.util\.concurrent\.RejectedExecutionException: Task com\.sun\.javafx\.tk\.quantum\.PaintRenderJob@\S+ .*"
-    r"rejected from com\.sun\.javafx\.tk\.quantum\.QuantumRenderer@\S+\[Terminated,.*\n(?:\tat .*\n)*",
+    r"rejected from com\.sun\.javafx\.tk\.quantum\.QuantumRenderer@\S+\[(?:Shutting down|Terminated),.*\n(?:\tat .*\n)*",
     re.MULTILINE,
 )
 
