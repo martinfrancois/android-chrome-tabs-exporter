@@ -428,7 +428,7 @@ class ExporterApplicationTest {
     }
 
     @Test
-    void exportButtonRunsTheExportOnABackgroundTaskAndReportsFailureToTheConsole() {
+    void twoClicksInOneFxEventStartOnlyOneExportAndReportItsFailureToTheConsole() {
         // Force the ADB download to fail immediately by pointing the JVM at a proxy that is not
         // listening. This is the real offline/unreachable-download code path: a genuine
         // java.net connection attempt that genuinely fails, not a stubbed one.
@@ -437,7 +437,13 @@ class ExporterApplicationTest {
         System.setProperty("https.proxyHost", "127.0.0.1");
         System.setProperty("https.proxyPort", "1");
         try {
-            JavaFxToolkit.runAndWait(() -> buttonWithText(ExportButton.IDLE_TEXT).fire());
+            JavaFxToolkit.runAndWait(() -> {
+                Button export = buttonWithText(ExportButton.IDLE_TEXT);
+                // Both clicks arrive before JavaFX can deliver the task's scheduled callback.
+                export.fire();
+                export.fire();
+                assertThat(export.isDisabled()).isTrue();
+            });
 
             waitUntilOnFxThread(this::exportHasFinished);
             JavaFxToolkit.runAndWait(this::assertFailedExportReported);
@@ -473,7 +479,7 @@ class ExporterApplicationTest {
     }
 
     private void assertFailedExportReported() {
-        assertThat(consoleTexts()).contains("Exporting Android Tabs...", "-----------------");
+        assertThat(consoleTexts()).containsOnlyOnce("Exporting Android Tabs...", "-----------------");
         assertThat(console().getItems()).anyMatch(ConsoleLine::error);
         assertThat(buttonWithText(ExportButton.IDLE_TEXT).isDisabled())
                 .as("the export button must be re-enabled once the task finishes")
