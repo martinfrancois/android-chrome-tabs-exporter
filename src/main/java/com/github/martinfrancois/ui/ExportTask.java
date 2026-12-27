@@ -26,12 +26,6 @@ class ExportTask extends Task<Boolean> {
     }
 
     @Override
-    protected void scheduled() {
-        super.scheduled();
-        Platform.runLater(model::startProgress); // Disable the button while the task is running
-    }
-
-    @Override
     protected void succeeded() {
         super.succeeded();
         Platform.runLater(model::stopProgress);

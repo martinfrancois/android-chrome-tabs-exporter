@@ -101,6 +101,8 @@ public class ExporterApplication extends Application {
 
     private void startExport() {
         backgroundTask = new ExportTask(model);
+        // Disable the button before a second click can arrive, without waiting for scheduled().
+        model.startProgress();
         new Thread(backgroundTask).start();
     }
 
