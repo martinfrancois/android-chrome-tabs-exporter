@@ -28,6 +28,7 @@ import javafx.scene.paint.LinearGradient;
 import javafx.scene.paint.Paint;
 import javafx.scene.paint.Stop;
 import javafx.scene.shape.Arc;
+import javafx.scene.text.Text;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -191,6 +192,24 @@ class ExporterApplicationTest {
     void directoryFieldIsBoundToTheModelAndStartsAtTheUsersHome() {
         assertThat(directoryField().textProperty().isBound()).isTrue();
         assertThat(directoryField().getText()).isEqualTo(System.getProperty("java.io.tmpdir"));
+    }
+
+    @Test
+    void directoryFieldTextHasEnoughContrastInBothThemes() {
+        for (int toggle = 0; toggle < 2; toggle++) {
+            JavaFxToolkit.runAndWait(() -> {
+                layOut();
+                TextField field = directoryField();
+                Text text = (Text) field.lookup(".text");
+                assertThat(text.getText()).isEqualTo(field.getText());
+                for (Color background : colorsOf(field.getBackground().getFills().getLast().getFill())) {
+                    assertThat(contrast((Color) text.getFill(), background))
+                            .as("directory text contrast in " + scene.getRoot().getStyle())
+                            .isGreaterThanOrEqualTo(7.0);
+                }
+            });
+            JavaFxToolkit.runAndWait(themeToggleButton()::fire);
+        }
     }
 
     @Test

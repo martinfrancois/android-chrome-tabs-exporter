@@ -6,10 +6,13 @@
 
 /*
  * The dark theme's default input background is a mid gray on which no text color reaches 7:1,
- * so the console gets a dark background there. The light theme keeps the default.
+ * so the directory field and console get a dark background there. The light theme keeps the default.
  */
-.console {
+.root {
     -fx-control-inner-background: ladder(-fx-base, #1e1e1e 49%, derive(-fx-base, 80%) 50%);
+}
+
+.console {
     /* The console is one log, not a table, so its rows aren't striped. */
     -fx-control-inner-background-alt: -fx-control-inner-background;
     /*
