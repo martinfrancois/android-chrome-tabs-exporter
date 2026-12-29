@@ -84,6 +84,17 @@ class ExportButtonTest {
         assertThat(heightAfterLayout()).isEqualTo(idleHeight);
     }
 
+    @Test
+    void keepsItsHeightWithASmallerFont() {
+        // A smaller font makes the text shorter than the spinner on every platform, not just Windows.
+        JavaFxToolkit.runAndWait(() -> button.setStyle("-fx-font-size: 10px;"));
+        double idleHeight = heightAfterLayout();
+
+        JavaFxToolkit.runAndWait(() -> exporting.set(true));
+
+        assertThat(heightAfterLayout()).isEqualTo(idleHeight);
+    }
+
     private double opacityAfterCss() {
         AtomicReference<Double> opacity = new AtomicReference<>();
         JavaFxToolkit.runAndWait(() -> {

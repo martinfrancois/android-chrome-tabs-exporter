@@ -18,8 +18,7 @@ public class ExportButton extends Button {
     public static final String IDLE_TEXT = "Export Android Tabs";
     public static final String BUSY_TEXT = "Exporting Android Tabs...";
     private static final PseudoClass EXPORTING = PseudoClass.getPseudoClass("exporting");
-    // A ring about as tall as the button's text, so it reads as part of the label and doesn't make
-    // the button taller.
+    // A ring about as tall as the button's text, so it reads as part of the label.
     private static final double SPINNER_RADIUS = 6;
     private static final double SPINNER_STROKE_WIDTH = 2.5;
 
@@ -36,7 +35,14 @@ public class ExportButton extends Button {
         arc.getStyleClass().add("export-spinner");
         // The invisible full circle keeps the spinner's bounds still while the arc turns.
         Circle bounds = new Circle(SPINNER_RADIUS + SPINNER_STROKE_WIDTH / 2, Color.TRANSPARENT);
-        spinner = new Group(bounds, arc);
+        // With some system fonts the text is shorter than the ring. Without a preferred height the
+        // ring doesn't make the button grow then. It's still drawn at full size, centered on the text.
+        spinner = new Group(bounds, arc) {
+            @Override
+            public double prefHeight(double width) {
+                return 0;
+            }
+        };
         spin = new RotateTransition(Duration.seconds(1), arc);
         spin.setByAngle(360);
         spin.setCycleCount(Animation.INDEFINITE);
