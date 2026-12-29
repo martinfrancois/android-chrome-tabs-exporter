@@ -1,12 +1,13 @@
 package com.github.martinfrancois.ui;
 
+import com.github.martinfrancois.ExportConsole;
 import com.github.martinfrancois.TabsExporter;
 import com.github.martinfrancois.ui.model.PresentationModel;
-import javafx.application.Platform;
 import javafx.concurrent.Task;
 
-import java.awt.*;
+import java.awt.Desktop;
 import java.io.File;
+import java.io.IOException;
 
 /** Runs one export off the JavaFX thread and opens the export directory when it succeeds. */
 class ExportTask extends Task<Boolean> {
@@ -18,9 +19,15 @@ class ExportTask extends Task<Boolean> {
 
     @Override
     protected Boolean call() {
-        boolean success = TabsExporter.export(model.getPath(), new FxThreadConsole(model));
+        FxThreadConsole console = new FxThreadConsole(model);
+        boolean success = exportTabs(console);
         if (success) {
-            openDirectory(new File(model.getPath()));
+            try {
+                openDirectory(new File(model.getPath()));
+            } catch (Exception e) {
+                // The file was saved even if the file manager couldn't be opened.
+                console.error("Couldn't open the export directory: " + e);
+            }
         }
         return success;
     }
@@ -28,22 +35,23 @@ class ExportTask extends Task<Boolean> {
     @Override
     protected void succeeded() {
         super.succeeded();
-        Platform.runLater(model::stopProgress);
+        model.stopProgress();
     }
 
     @Override
     protected void failed() {
         super.failed();
-        Platform.runLater(model::stopProgress);
+        model.appendConsoleError("Export failed: " + getException());
+        model.stopProgress();
     }
 
-    private static void openDirectory(File directory) {
+    boolean exportTabs(ExportConsole console) {
+        return TabsExporter.export(model.getPath(), console);
+    }
+
+    void openDirectory(File directory) throws IOException {
         if (Desktop.isDesktopSupported()) {
-            try {
-                Desktop.getDesktop().open(directory);
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
+            Desktop.getDesktop().open(directory);
         }
     }
 }
