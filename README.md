@@ -8,7 +8,8 @@ A small JavaFX desktop app with one button. When you click "Export Android Tabs"
 
 1. Downloads Google's `platform-tools` archive for your operating system from
    `https://dl.google.com/android/repository/platform-tools-latest-<linux|darwin|windows>.zip`
-   and unpacks only the `adb` binary into the temporary directory.
+   and unpacks `adb` (along with `AdbWinApi.dll` and `AdbWinUsbApi.dll` on Windows) into
+   a directory of its own under the temporary directory.
 2. Ends the first process named `adb` it finds running on the computer, so the port
    forward does not fail with "Address already in use".
 3. Runs `adb forward tcp:50000 localabstract:chrome_devtools_remote`. If port 50000 is
@@ -23,7 +24,7 @@ A small JavaFX desktop app with one button. When you click "Export Android Tabs"
    URL, and opens that directory in your file manager. If that file already exists, for
    example from another phone, it writes `<yyyy-MM-dd> Android Tabs (2).xlsx` and so on
    instead, and the console line names the file it wrote.
-7. Deletes the `adb` binary it extracted.
+7. Stops the `adb` server it started and deletes the directory and files it extracted.
 
 ## Requirements
 
@@ -33,8 +34,8 @@ A small JavaFX desktop app with one button. When you click "Export Android Tabs"
   their own Java runtime.
 
 The build and the tests run on Linux in CI, and CI starts the installed application on
-Windows and macOS. The download step has separate code paths for Windows and macOS, but no
-automated check covers them.
+Windows and macOS and runs the `adb` download and launch tests on Windows. The download
+step has a separate code path for macOS, but no automated check covers it.
 
 ## Install
 
@@ -122,8 +123,8 @@ errors. Messages you may see:
   another USB port or cable. The app retries every 3 seconds until a device shows up.
 - "Failed to connect to the phone." The port forward worked but nothing answered on the
   DevTools endpoint. Open Chrome on the phone and try again.
-- "adb command did not behave as expected." adb printed an error the app does not
-  recognise. Its full output is in the text area.
+- "adb command did not behave as expected." adb failed in a way the app does not
+  recognise. Its output, which can be empty, and its exit code are in the text area.
 
 On Linux without `gsettings` on PATH, the app starts with the light theme. The theme
 button still works, and a saved theme choice takes precedence over automatic detection.

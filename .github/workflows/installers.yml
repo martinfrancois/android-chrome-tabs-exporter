@@ -177,6 +177,9 @@ jobs:
           build-scan-terms-of-use-url: https://gradle.com/terms-of-service
           build-scan-terms-of-use-agree: "yes"
 
+      - name: Test AdbHandler on Windows
+        run: ./gradlew --no-daemon test --tests com.github.martinfrancois.AdbHandlerTest
+
       - name: Build the .msi
         env:
           VERSION: ${{ inputs.version }}

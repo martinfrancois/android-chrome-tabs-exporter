@@ -1,7 +1,7 @@
 # Contributing
 
 Bug reports and fixes are welcome. Reports from Windows and macOS help most: no automated
-check covers the download step or the source build there.
+check covers the source build there, or the download step on macOS.
 
 **Coffee on me.** If you've had a pull request merged here and we meet in person, at a
 conference or anywhere else, tell me your GitHub handle and I'll buy you a coffee or a

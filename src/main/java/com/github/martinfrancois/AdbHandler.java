@@ -1,6 +1,7 @@
 package com.github.martinfrancois;
 
 import com.google.common.base.Throwables;
+import com.google.common.util.concurrent.Uninterruptibles;
 import oshi.SystemInfo;
 import oshi.software.os.OSProcess;
 
@@ -12,9 +13,9 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermission;
+import java.util.HashSet;
 import java.util.Scanner;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
@@ -29,6 +30,7 @@ public class AdbHandler implements AutoCloseable {
 
     private static final String PLATFORM_TOOLS_PREFIX = "https://dl.google.com/android/repository/platform-tools-latest-";
     private final ExportConsole console;
+    private Path adbDirectory;
     private final File adbExecutable;
     private Process process;
     private boolean retry = false;
@@ -39,32 +41,50 @@ public class AdbHandler implements AutoCloseable {
         validateAdbExecutable();
     }
 
-    private static File downloadAdbExecutable() {
+    private File downloadAdbExecutable() {
+        Set<String> remaining = new HashSet<>(getAdbFileNames());
         String adbExecutableName = getAdbExecutableName();
         String adbDownloadUrl = getAdbDownloadUrl();
-        ZipEntry zipEntry;
-        File tempDir = new File(System.getProperty("java.io.tmpdir"));
+        File extractedAdb = null;
 
         try (InputStream in = URI.create(adbDownloadUrl).toURL().openStream();
              ZipInputStream zipInputStream = new ZipInputStream(in)) {
-            while ((zipEntry = zipInputStream.getNextEntry()) != null) {
-                // only extract the adb executable
-                if (zipEntry.getName().endsWith(adbExecutableName)) {
-                    Path adbExecutable = Paths.get(String.valueOf(tempDir), adbExecutableName);
-                    Files.copy(zipInputStream, adbExecutable, StandardCopyOption.REPLACE_EXISTING);
-                    // fix permission issues when not running on Windows
-                    if (!OperatingSystem.isWindows()) {
-                        Set<PosixFilePermission> perms = Files.getPosixFilePermissions(adbExecutable);
-                        perms.add(PosixFilePermission.OWNER_EXECUTE);
-                        Files.setPosixFilePermissions(adbExecutable, perms);
+            adbDirectory = Files.createTempDirectory(Path.of(System.getProperty("java.io.tmpdir")), "android-chrome-tabs-exporter-adb-");
+            ZipEntry zipEntry;
+            while ((zipEntry = zipInputStream.getNextEntry()) != null && !remaining.isEmpty()) {
+                if (zipEntry.isDirectory()) {
+                    continue;
+                }
+                String entryName = zipEntry.getName();
+                String fileName = entryName.substring(entryName.lastIndexOf('/') + 1);
+                if (remaining.remove(fileName)) {
+                    Path target = adbDirectory.resolve(fileName);
+                    Files.copy(zipInputStream, target, StandardCopyOption.REPLACE_EXISTING);
+                    if (fileName.equals(adbExecutableName)) {
+                        // fix permission issues when not running on Windows
+                        if (!OperatingSystem.isWindows()) {
+                            Set<PosixFilePermission> perms = Files.getPosixFilePermissions(target);
+                            perms.add(PosixFilePermission.OWNER_EXECUTE);
+                            Files.setPosixFilePermissions(target, perms);
+                        }
+                        extractedAdb = target.toFile();
                     }
-                    return adbExecutable.toFile();
                 }
             }
         } catch (IOException e) {
+            // close() never runs when the constructor throws.
+            if (adbDirectory != null) {
+                deleteAdbExecutable();
+            }
             throw new UncheckedIOException(e);
         }
-        return null;
+        return remaining.isEmpty() ? extractedAdb : null;
+    }
+
+    private static Set<String> getAdbFileNames() {
+        return OperatingSystem.isWindows()
+                ? Set.of("adb.exe", "AdbWinApi.dll", "AdbWinUsbApi.dll")
+                : Set.of("adb");
     }
 
     private static String getAdbExecutableName() {
@@ -128,7 +148,7 @@ public class AdbHandler implements AutoCloseable {
                 } else if (error.contains("device unauthorized")) {
                     console.error("Please accept the USB debugging prompt on your phone to continue. Retrying in 3 seconds...");
                     retry();
-                } else if (!((adbPort.equals(output.trim()) || output.isBlank()) && exitCode == 0) && !error.isBlank()) {
+                } else if (!((adbPort.equals(output.trim()) || output.isBlank()) && exitCode == 0)) {
                     console.error("adb command did not behave as expected, resulted in:\n" + "Output: " + output + "\nError: " + error + "\nExit code: " + exitCode);
                 }
             } catch (IOException | InterruptedException e) {
@@ -163,18 +183,13 @@ public class AdbHandler implements AutoCloseable {
     private void killAdbProcess() {
         SystemInfo systemInfo = new SystemInfo();
         var os = systemInfo.getOperatingSystem();
+        // oshi strips the .exe extension on Windows, so the process name is "adb" on every OS.
         for (OSProcess process : os.getProcesses()) {
-            if (getAdbExecutableName().equals(process.getName())) {
+            if ("adb".equals(process.getName())) {
                 console.progress("Found running adb process, terminating the process...");
                 ProcessHandle.of(process.getProcessID()).ifPresent(procHandle -> {
-                    procHandle.destroy();
-                    try {
-                        procHandle.onExit().get(30, TimeUnit.SECONDS);
+                    if (terminate(procHandle)) {
                         console.progress("Running adb process was successfully terminated");
-                    } catch (InterruptedException | ExecutionException e) {
-                        console.error("Unexpected error when attempting to terminate adb: " + Throwables.getStackTraceAsString(e));
-                    } catch (TimeoutException e) {
-                        console.error("Failed to terminate adb process within 30 seconds.");
                     }
                 });
                 return;
@@ -182,8 +197,22 @@ public class AdbHandler implements AutoCloseable {
         }
     }
 
+    private boolean terminate(ProcessHandle adbProcess) {
+        adbProcess.destroy();
+        try {
+            adbProcess.onExit().get(30, TimeUnit.SECONDS);
+            return true;
+        } catch (InterruptedException | ExecutionException e) {
+            console.error("Unexpected error when attempting to terminate adb: " + Throwables.getStackTraceAsString(e));
+        } catch (TimeoutException e) {
+            console.error("Failed to terminate adb process within 30 seconds.");
+        }
+        return false;
+    }
+
     public void close() {
         stopProcess();
+        stopExtractedAdbServer();
         deleteAdbExecutable();
     }
 
@@ -194,9 +223,50 @@ public class AdbHandler implements AutoCloseable {
         }
     }
 
+    /**
+     * The first adb command starts a server that keeps running from the extracted executable.
+     * Windows can't delete the files of a running program, so it has to end first.
+     */
+    private void stopExtractedAdbServer() {
+        if (adbExecutable != null) {
+            ProcessHandle.allProcesses().filter(this::runsExtractedAdb).forEach(this::terminate);
+        }
+    }
+
+    private boolean runsExtractedAdb(ProcessHandle candidate) {
+        String command = candidate.info().command().orElse("");
+        try {
+            return command.endsWith(adbExecutable.getName()) && Files.isSameFile(Path.of(command), adbExecutable.toPath());
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
     private void deleteAdbExecutable() {
-        if (adbExecutable == null || !adbExecutable.delete()) {
+        if (adbDirectory == null || !Files.exists(adbDirectory)) {
             console.error("Failed to delete ADB executable.");
+            return;
+        }
+        // Windows holds on to the files of a program for a moment after it ended.
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (!deleteAdbDirectory()) {
+            if (System.nanoTime() > deadline) {
+                console.error("Failed to delete ADB executable.");
+                return;
+            }
+            Uninterruptibles.sleepUninterruptibly(100, TimeUnit.MILLISECONDS);
+        }
+    }
+
+    private boolean deleteAdbDirectory() {
+        try (var entries = Files.list(adbDirectory)) {
+            for (Path entry : entries.toList()) {
+                Files.deleteIfExists(entry);
+            }
+            Files.deleteIfExists(adbDirectory);
+            return true;
+        } catch (IOException e) {
+            return false;
         }
     }
 }

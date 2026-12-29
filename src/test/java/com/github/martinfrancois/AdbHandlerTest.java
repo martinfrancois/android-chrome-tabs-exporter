@@ -125,17 +125,20 @@ class AdbHandlerTest {
     @Test
     void extractsTheBinaryIntoTheJvmTemporaryDirectory() throws Exception {
         Path shared = workRoot.resolve("shared");
+        Path adbDir = realAdbExecutable.toPath().getParent();
 
-        assertThat(realAdbExecutable.toPath().getParent()).isEqualTo(shared);
-        try (var entries = Files.list(shared)) {
-            // Only the adb executable itself is unpacked, not the rest of platform-tools.
+        assertThat(adbDir.getParent()).isEqualTo(shared);
+        try (var entries = Files.list(adbDir)) {
+            List<String> expected = OperatingSystem.isWindows()
+                    ? List.of("adb.exe", "AdbWinApi.dll", "AdbWinUsbApi.dll")
+                    : List.of("adb");
             assertThat(entries.map(path -> path.getFileName().toString()).toList())
-                    .containsExactly(realAdbExecutable.getName());
+                    .containsExactlyInAnyOrderElementsOf(expected);
         }
     }
 
     @Test
-    void closeDeletesTheDownloadedBinaryAndReportsARepeatedDelete() throws Exception {
+    void closeDeletesTheDownloadedFilesOfARunningAdbServerAndReportsARepeatedDelete() throws Exception {
         Path isolated = Files.createTempDirectory(workRoot, "close-test");
         System.setProperty("java.io.tmpdir", isolated.toString());
         AdbHandler own;
@@ -146,11 +149,19 @@ class AdbHandlerTest {
         } finally {
             System.setProperty("java.io.tmpdir", savedTmpDir);
         }
+        Path adbDir = executable.toPath().getParent();
         assertThat(executable).exists();
+        // Every export leaves this server running, and Windows can't delete a running program.
+        // With another server still up, adb would use that one instead of starting its own.
+        killStrayAdbServers();
+        waitUntil(() -> adbProcessIdsAccordingToOshi().isEmpty());
+        startAdbServer(executable);
 
         own.close();
 
+        assertThat(adbProcessIdsAccordingToOshi()).isEmpty();
         assertThat(executable).doesNotExist();
+        assertThat(adbDir).doesNotExist();
         assertThat(console.errors()).isEmpty();
 
         own.close();
@@ -184,7 +195,7 @@ class AdbHandlerTest {
 
     @Test
     void findsAndTerminatesAnAlreadyRunningAdbServerThroughOshi() throws Exception {
-        startRealAdbServer();
+        startAdbServer(realAdbExecutable);
         assertThat(adbProcessIdsAccordingToOshi())
                 .as("oshi must see the adb server we just started")
                 .isNotEmpty();
@@ -314,6 +325,25 @@ class AdbHandlerTest {
     }
 
     @Test
+    void reportsAnAdbFailureWithNoOutput() throws Exception {
+        if (OperatingSystem.isWindows()) {
+            Path script = stubDir.resolve("stub-adb-" + stubCounter.incrementAndGet() + ".cmd");
+            Files.writeString(script, "@exit /b 9\r\n");
+            setAdbExecutable(handler, script);
+        } else {
+            setAdbExecutable(handler, stubAdb("exit 9\n"));
+        }
+
+        String port = handler.forwardPortToChromeDevtools("50000");
+
+        assertThat(port).isEqualTo("50000");
+        assertThat(console.errors()).hasSize(1);
+        assertThat(console.errors().getFirst())
+                .startsWith("adb command did not behave as expected, resulted in:")
+                .contains("Output: \nError: \nExit code: 9");
+    }
+
+    @Test
     @EnabledOnOs({OS.LINUX, OS.MAC})
     void reportsAnAdbFailureItDoesNotRecognise() throws Exception {
         setAdbExecutable(handler, stubAdb("""
@@ -411,8 +441,8 @@ class AdbHandlerTest {
         }
     }
 
-    private void startRealAdbServer() throws Exception {
-        Process process = new ProcessBuilder(realAdbExecutable.getAbsolutePath(), "start-server")
+    private static void startAdbServer(File adbExecutable) throws Exception {
+        Process process = new ProcessBuilder(adbExecutable.getAbsolutePath(), "start-server")
                 .redirectErrorStream(true)
                 .start();
         process.getInputStream().readAllBytes();
@@ -430,9 +460,8 @@ class AdbHandlerTest {
 
     /** Asks oshi directly, which is the same question {@code AdbHandler.killAdbProcess} asks. */
     private static List<Integer> adbProcessIdsAccordingToOshi() {
-        String adbName = OperatingSystem.isWindows() ? "adb.exe" : "adb";
         return new SystemInfo().getOperatingSystem().getProcesses().stream()
-                .filter(process -> adbName.equals(process.getName()))
+                .filter(process -> "adb".equals(process.getName()))
                 .map(OSProcess::getProcessID)
                 .toList();
     }
