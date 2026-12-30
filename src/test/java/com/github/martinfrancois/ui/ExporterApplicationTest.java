@@ -307,6 +307,21 @@ class ExporterApplicationTest {
     }
 
     @Test
+    void copyIsDisabledUntilAConsoleLineIsSelected() {
+        JavaFxToolkit.runAndWait(() -> {
+            showLines(new ConsoleLine("first", false));
+            MenuItem copy = console().getContextMenu().getItems().getFirst();
+            assertThat(copy.isDisable()).isTrue();
+
+            console().getSelectionModel().select(0);
+            assertThat(copy.isDisable()).isFalse();
+
+            console().getSelectionModel().clearSelection();
+            assertThat(copy.isDisable()).isTrue();
+        });
+    }
+
+    @Test
     void copyPutsTheSelectedLinesOnTheClipboardInConsoleOrder() {
         JavaFxToolkit.runAndWait(() -> {
             showLines(new ConsoleLine("first", false), new ConsoleLine("ERROR: second", true));

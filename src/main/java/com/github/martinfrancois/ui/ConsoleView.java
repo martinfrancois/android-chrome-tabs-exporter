@@ -2,6 +2,7 @@ package com.github.martinfrancois.ui;
 
 import com.github.martinfrancois.ui.model.ConsoleLine;
 import javafx.application.Platform;
+import javafx.beans.binding.Bindings;
 import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
 import javafx.css.PseudoClass;
@@ -34,6 +35,7 @@ public class ConsoleView extends ListView<ConsoleLine> {
         setCellFactory(view -> new LineCell());
 
         MenuItem copy = new MenuItem("Copy");
+        copy.disableProperty().bind(Bindings.isEmpty(getSelectionModel().getSelectedIndices()));
         copy.setOnAction(event -> copySelection());
         setContextMenu(new ContextMenu(copy));
         addEventHandler(KeyEvent.KEY_PRESSED, this::copyOnShortcut);
