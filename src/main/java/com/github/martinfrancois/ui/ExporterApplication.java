@@ -51,7 +51,7 @@ public class ExporterApplication extends Application {
 
         Button chooseDirButton = new Button("Choose Directory");
         chooseDirButton.setOnAction(e -> {
-            File directory = directoryChooser.showDialog(primaryStage);
+            File directory = showDirectoryDialog(directoryChooser, primaryStage, new File(model.getPath()));
             if (directory != null) {
                 // directory can be null if the user cancels the dialog
                 model.updatePath(directory.getAbsolutePath());
@@ -97,6 +97,11 @@ public class ExporterApplication extends Application {
         primaryStage.show();
 
         Styles.followTheme(scene, model.themeProperty());
+    }
+
+    static File showDirectoryDialog(DirectoryChooser chooser, Stage owner, File current) {
+        chooser.setInitialDirectory(current.isDirectory() ? current : null);
+        return chooser.showDialog(owner);
     }
 
     private void startExport() {

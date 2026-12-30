@@ -29,13 +29,16 @@ import javafx.scene.paint.Paint;
 import javafx.scene.paint.Stop;
 import javafx.scene.shape.Arc;
 import javafx.scene.text.Text;
+import javafx.stage.DirectoryChooser;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.io.File;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -46,6 +49,7 @@ import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Drives {@link ExporterApplication} through the real JavaFX toolkit (headless via Monocle).
@@ -444,6 +448,22 @@ class ExporterApplicationTest {
 
         assertThat(thrown.get()).isInstanceOf(UnsupportedOperationException.class);
         assertThat(directoryField().getText()).isEqualTo(before);
+    }
+
+    @Test
+    void chooserClearsItsInitialDirectoryWhenTheExportPathIsMissing(@TempDir File directory) {
+        JavaFxToolkit.runAndWait(() -> {
+            DirectoryChooser chooser = new DirectoryChooser();
+            // Monocle throws when the native dialog is reached.
+            assertThatThrownBy(() -> ExporterApplication.showDirectoryDialog(chooser, stage, directory))
+                    .isInstanceOf(UnsupportedOperationException.class);
+            assertThat(chooser.getInitialDirectory()).isEqualTo(directory);
+
+            File missing = new File(directory, "missing");
+            assertThatThrownBy(() -> ExporterApplication.showDirectoryDialog(chooser, stage, missing))
+                    .isInstanceOf(UnsupportedOperationException.class);
+            assertThat(chooser.getInitialDirectory()).isNull();
+        });
     }
 
     @Test
