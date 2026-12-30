@@ -5,6 +5,7 @@ import com.github.martinfrancois.ui.model.ConsoleLine;
 import com.github.martinfrancois.ui.model.PresentationModel;
 import com.github.martinfrancois.ui.model.Theme;
 import javafx.collections.FXCollections;
+import javafx.css.CssMetaData;
 import javafx.css.PseudoClass;
 import javafx.event.Event;
 import javafx.geometry.HPos;
@@ -210,6 +211,34 @@ class ExporterApplicationTest {
                     assertThat(contrast((Color) text.getFill(), background))
                             .as("directory text contrast in " + scene.getRoot().getStyle())
                             .isGreaterThanOrEqualTo(7.0);
+                }
+            });
+            JavaFxToolkit.runAndWait(themeToggleButton()::fire);
+        }
+    }
+
+    @Test
+    void selectedDirectoryFieldTextHasEnoughContrastInBothThemes() {
+        for (int toggle = 0; toggle < 2; toggle++) {
+            JavaFxToolkit.runAndWait(() -> {
+                TextField field = directoryField();
+                field.requestFocus();
+                field.selectAll();
+                layOut();
+                assertThat(field.isFocused()).isTrue();
+                assertThat(field.getSelectedText()).isEqualTo(field.getText());
+
+                Color highlight = (Color) cssPaint(field, "-fx-highlight-fill");
+                Color selectedText = (Color) cssPaint(field, "-fx-highlight-text-fill");
+                String theme = scene.getRoot().getStyle();
+
+                assertThat(contrast(selectedText, highlight))
+                        .as("selected directory text contrast in " + theme)
+                        .isGreaterThanOrEqualTo(7.0);
+                for (Color background : colorsOf(field.getBackground().getFills().getLast().getFill())) {
+                    assertThat(contrast(highlight, background))
+                            .as("directory selection contrast against field background in " + theme)
+                            .isGreaterThanOrEqualTo(3.0);
                 }
             });
             JavaFxToolkit.runAndWait(themeToggleButton()::fire);
@@ -572,6 +601,15 @@ class ExporterApplicationTest {
     private static Color backgroundOf(ListCell<?> cell) {
         List<BackgroundFill> fills = cell.getBackground().getFills();
         return (Color) fills.getLast().getFill();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Paint cssPaint(TextField field, String property) {
+        return field.getCssMetaData().stream()
+                .filter(meta -> property.equals(meta.getProperty()))
+                .findFirst()
+                .map(meta -> ((CssMetaData<TextField, Paint>) meta).getStyleableProperty(field).getValue())
+                .orElseThrow(() -> new AssertionError("no CSS property " + property));
     }
 
     /** The colors a fill paints with: every stop of a gradient, so a check covers its whole range. */

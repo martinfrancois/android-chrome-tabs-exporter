@@ -12,6 +12,15 @@
     -fx-control-inner-background: ladder(-fx-base, #1e1e1e 49%, derive(-fx-base, 80%) 50%);
 }
 
+/*
+ * Selected text in a focused text field needs 7:1 contrast and the selection needs 3:1 against
+ * the field background. Modena's default misses 7:1, so match the console's selection colors.
+ */
+.text-input:focused {
+    -fx-highlight-fill: ladder(-fx-control-inner-background, #8ecaff 49%, #00508f 50%);
+    -fx-highlight-text-fill: ladder(-fx-control-inner-background, black 49%, white 50%);
+}
+
 .console {
     /* The console is one log, not a table, so its rows aren't striped. */
     -fx-control-inner-background-alt: -fx-control-inner-background;
