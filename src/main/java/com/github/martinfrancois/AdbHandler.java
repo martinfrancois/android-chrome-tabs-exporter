@@ -10,11 +10,16 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermission;
+import java.time.Duration;
 import java.util.HashSet;
 import java.util.Scanner;
 import java.util.Set;
@@ -36,21 +41,68 @@ public class AdbHandler implements AutoCloseable {
     private boolean retry = false;
 
     public AdbHandler(ExportConsole console) {
+        // Generous, so that a slow connection can still finish the download. Closing the window cancels it at once.
+        this(console, URI.create(getAdbDownloadUrl()), Duration.ofMinutes(10), Path.of(System.getProperty("java.io.tmpdir")));
+    }
+
+    AdbHandler(ExportConsole console, URI downloadUri, Duration timeout, Path tempDir) {
         this.console = console;
         console.progress("Downloading ADB...");
-        adbExecutable = downloadAdbExecutable();
+        adbExecutable = downloadAdbExecutable(downloadUri, timeout, tempDir);
         validateAdbExecutable();
     }
 
-    private File downloadAdbExecutable() {
+    private File downloadAdbExecutable(URI downloadUri, Duration timeout, Path tempDir) {
+        try {
+            adbDirectory = Files.createTempDirectory(tempDir, "android-chrome-tabs-exporter-adb-");
+            Path archive = adbDirectory.resolve("platform-tools.zip");
+            downloadArchive(downloadUri, timeout, archive);
+            File executable = extractAdb(archive);
+            Files.delete(archive);
+            return executable;
+        } catch (IOException | InterruptedException e) {
+            // close() never runs when the constructor throws.
+            if (adbDirectory != null) {
+                deleteAdbExecutable();
+            }
+            if (e instanceof IOException failure) {
+                throw new UncheckedIOException(failure);
+            }
+            Thread.currentThread().interrupt();
+            throw new RuntimeException("ADB download interrupted", e);
+        }
+    }
+
+    private static void downloadArchive(URI uri, Duration timeout, Path archive) throws IOException, InterruptedException {
+        HttpRequest request = HttpRequest.newBuilder(uri).timeout(timeout).build();
+        try (HttpClient client = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(15))
+                .followRedirects(HttpClient.Redirect.NORMAL)
+                .build()) {
+            // On Java 21 the request timeout only covers the response headers. Bound the body too.
+            var download = client.sendAsync(request, HttpResponse.BodyHandlers.ofFile(archive));
+            try {
+                var response = download.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
+                if (response.statusCode() != 200) {
+                    throw new IOException("ADB download failed with HTTP status " + response.statusCode());
+                }
+            } catch (ExecutionException e) {
+                throw e.getCause() instanceof IOException io ? io : new IOException(e.getCause());
+            } catch (TimeoutException e) {
+                throw new HttpTimeoutException("ADB download timed out");
+            } finally {
+                // Stop the transfer before closing the client and removing a partial archive.
+                download.cancel(true);
+            }
+        }
+    }
+
+    private File extractAdb(Path archive) throws IOException {
         Set<String> remaining = new HashSet<>(getAdbFileNames());
         String adbExecutableName = getAdbExecutableName();
-        String adbDownloadUrl = getAdbDownloadUrl();
         File extractedAdb = null;
 
-        try (InputStream in = URI.create(adbDownloadUrl).toURL().openStream();
-             ZipInputStream zipInputStream = new ZipInputStream(in)) {
-            adbDirectory = Files.createTempDirectory(Path.of(System.getProperty("java.io.tmpdir")), "android-chrome-tabs-exporter-adb-");
+        try (ZipInputStream zipInputStream = new ZipInputStream(Files.newInputStream(archive))) {
             ZipEntry zipEntry;
             while ((zipEntry = zipInputStream.getNextEntry()) != null && !remaining.isEmpty()) {
                 if (zipEntry.isDirectory()) {
@@ -72,12 +124,6 @@ public class AdbHandler implements AutoCloseable {
                     }
                 }
             }
-        } catch (IOException e) {
-            // close() never runs when the constructor throws.
-            if (adbDirectory != null) {
-                deleteAdbExecutable();
-            }
-            throw new UncheckedIOException(e);
         }
         return remaining.isEmpty() ? extractedAdb : null;
     }
