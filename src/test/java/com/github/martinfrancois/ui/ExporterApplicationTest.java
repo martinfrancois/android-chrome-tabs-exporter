@@ -426,10 +426,12 @@ class ExporterApplicationTest {
 
     @Test
     void appliesTheStoredLightThemeOnStartup() {
+        Button toggle = themeToggleButton();
         assertThat(scene.getRoot().getStyle()).isEqualTo("-fx-base: #d7d7d7;");
-        assertThat(themeToggleButton().getText())
+        assertThat(toggle.getText())
                 .as("light theme offers the switch-to-dark icon")
                 .isEqualTo(ThemeToggleButton.ICON_CODEPOINT_DARK_MODE);
+        assertThemeAction(toggle, "Switch to dark theme");
     }
 
     @Test
@@ -440,6 +442,7 @@ class ExporterApplicationTest {
 
         assertThat(scene.getRoot().getStyle()).isEqualTo("-fx-base: #121212;");
         assertThat(toggle.getText()).isEqualTo(ThemeToggleButton.ICON_CODEPOINT_LIGHT_MODE);
+        assertThemeAction(toggle, "Switch to light theme");
         assertThat(Preferences.userRoot().node(PresentationModel.PREFERENCES_NODE).get(THEME_PREFERENCE_KEY, null))
                 .as("the toggle must persist the user's choice")
                 .isEqualTo("DARK");
@@ -448,8 +451,15 @@ class ExporterApplicationTest {
 
         assertThat(scene.getRoot().getStyle()).isEqualTo("-fx-base: #d7d7d7;");
         assertThat(toggle.getText()).isEqualTo(ThemeToggleButton.ICON_CODEPOINT_DARK_MODE);
+        assertThemeAction(toggle, "Switch to dark theme");
         assertThat(Preferences.userRoot().node(PresentationModel.PREFERENCES_NODE).get(THEME_PREFERENCE_KEY, null))
                 .isEqualTo("LIGHT");
+    }
+
+    private static void assertThemeAction(Button toggle, String expected) {
+        assertThat(toggle.getAccessibleText()).isEqualTo(expected);
+        assertThat(toggle.getTooltip()).isNotNull();
+        assertThat(toggle.getTooltip().getText()).isEqualTo(expected);
     }
 
     @Test
