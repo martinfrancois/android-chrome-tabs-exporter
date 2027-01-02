@@ -33,9 +33,9 @@ A small JavaFX desktop app with one button. When you click "Export Android Tabs"
 - Java 21 or newer, only for the ZIP archive and source builds. The installers bring
   their own Java runtime.
 
-The build and the tests run on Linux in CI, and CI starts the installed application on
-Windows and macOS and runs the `adb` download and launch tests on Windows. The download
-step has a separate code path for macOS, but no automated check covers it.
+CI runs the build and full test suite on Linux. On Windows and macOS (Apple silicon
+and Intel), CI also tests the `adb` download and launch and checks that the installed
+application starts.
 
 ## Install
 

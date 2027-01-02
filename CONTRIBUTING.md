@@ -1,7 +1,8 @@
 # Contributing
 
-Bug reports and fixes are welcome. Reports from Windows and macOS help most: no automated
-check covers the source build there, or the download step on macOS.
+Bug reports and fixes are welcome. CI tests the `adb` download and launch on Windows
+and on both Apple silicon and Intel Macs. Reports from those platforms are especially
+helpful because the full test suite runs only on Linux.
 
 **Coffee on me.** If you've had a pull request merged here and we meet in person, at a
 conference or anywhere else, tell me your GitHub handle and I'll buy you a coffee or a

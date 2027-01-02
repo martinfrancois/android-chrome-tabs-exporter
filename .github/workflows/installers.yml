@@ -224,6 +224,9 @@ jobs:
           build-scan-terms-of-use-url: https://gradle.com/terms-of-service
           build-scan-terms-of-use-agree: "yes"
 
+      - name: Test the macOS platform-tools download and launch
+        run: ./gradlew --no-daemon test --tests com.github.martinfrancois.AdbHandlerTest
+
       - name: Build the .dmg
         env:
           VERSION: ${{ inputs.version }}
